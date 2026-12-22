@@ -24,8 +24,8 @@ The Wealth Arena Model Context Protocol (MCP) server provides autonomous AI agen
    - Wealth Arena accounts operate on tiered monthly compute credit quotas.
    - Control plane queries (liveness, session, quota, plan) are **0 credits** (free).
    - Lightweight market lookups consume **1 credit** (`get_wa_market_quote`, `search_wa_instruments`, `get_wa_expiries`).
-   - Analytical & historical candlestick computations consume **5 credits** (`get_wa_chain_snapshot`, `get_wa_historical_chart_data`, `get_wa_technical_analysis`, `get_wa_institutional_positioning`).
-   - Bulk Call vs Put OI rollups consume **10 credits** (`get_wa_oi_buildup`).
+   - Analytical & historical computations consume **5 credits** (`get_wa_chain_snapshot`, `get_wa_gamma_exposure`, `get_wa_bell_curve`, `get_wa_vrp_monitor`, `analyze_wa_payoff`, `get_wa_historical_chart_data`, `get_wa_technical_analysis`, `get_wa_institutional_positioning`).
+   - Bulk analytics & multi-expiry matrices consume **10 credits** (`get_wa_call_put_oi` / alias `get_wa_oi_buildup`, `get_wa_exposure_matrix` / alias `get_wa_gex_heatmap`, `get_wa_iv_surface`, `get_wa_chain_history_bulk`).
    - Proactively monitor remaining balance via `get_wa_usage_status` when running multi-step analyses.
 
 ---
@@ -42,9 +42,15 @@ The Wealth Arena Model Context Protocol (MCP) server provides autonomous AI agen
 | **`get_wa_expiries`** | Active option and futures expiry calendar for an underlying | **1 Credit** | `underlying` *(string)* | *None* |
 | **`get_wa_historical_chart_data`** | Historical or intraday OHLCV candlestick bars (1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 1D) with session range and volume | **5 Credits** | `symbol` *(string)* | `resolution` *(string, default "15m")*, `date` *(YYYY-MM-DD, omit for latest session)*, `from` *(string)*, `to` *(string)*, `limit` *(int, max 300)* |
 | **`get_wa_chain_snapshot`** | High-density option chain with spot, strikes, OI, PCR, Max Pain, and Greeks (Delta, Gamma, Theta, Vega); pass `date`/`time` to replay a stored historical chain | **5 Credits** | `symbol` *(string)* | `strikes` *(int, default 10)*, `expiry` *(YYYY-MM-DD)*, `date` *(YYYY-MM-DD, omit for live chain)*, `time` *(HH:MM IST, default "15:30")* |
-| **`get_wa_oi_buildup`** | Call vs Put Open Interest buildup from stored snapshots: CE/PE OI, PCR, window deltas, and prior-session settlement change across 1m–1h rollups | **10 Credits** | `symbol` *(string)* | `timeframe` *("1m" \| "3m" \| "5m" \| "15m" \| "30m" \| "1h", default "15m")*, `date` *(YYYY-MM-DD, omit for latest stored session)*, `expiry` *(YYYY-MM-DD)*, `from` *(HHMM, default "0915")*, `to` *(HHMM, default "1530")*, `range_start` *(number)*, `range_end` *(number)*, `limit` *(int, default 20, max 100)* |
+| **`get_wa_gamma_exposure`** | Strike-level Gamma Exposure (GEX) profile with Spot, Call Wall, Put Wall, Net GEX Cross, Gamma Flip, Gamma Zone, and per-strike GEX/OI/IV (alias: `get_wa_gex`) | **5 Credits** | `symbol` *(string)* | `expiry` *(YYYY-MM-DD, up to 3 CSV)*, `strikes` *(int, default 20, 5–40)*, `formula` *("pct" \| "pt")*, `sign` *("standard" \| "inverted")*, `date` *(YYYY-MM-DD or "latest")*, `time` *(HH:MM IST)* |
+| **`get_wa_exposure_matrix`** | Multi-expiry Strike × Expiry Greek Exposure Matrix for GEX (Gamma), VEX (Vanna), or DEX (Delta) with per-expiry walls, Gamma Flip, and Net `<GEX\|VEX\|DEX>` Cross (alias: `get_wa_gex_heatmap`) | **10 Credits** | `symbol` *(string)* | `metric` *("gex" \| "vex" \| "dex", default "gex")*, `formula` *("pct" = 1% move for gex / Full Notional INR_Cr for dex; "pt" = per 1 pt; vex always INR_Cr_per_1pct_IV)*, `sign` *("standard" \| "inverted")*, `strikes` *(int, 5–35)*, `max_expiries` *(int, max 8)*, `expiries` *(CSV)*, `date`/`time` *(replay, feature-flagged)* |
+| **`get_wa_call_put_oi`** | Call vs Put Open Interest analysis from stored snapshots: Total OI, CE/PE OI, Day/Window ΔOI, Interval PCR Δ, OI-Change PCR, Futures & Basis, and optional Volume & Pressure (alias: `get_wa_oi_buildup`) | **10 Credits** | `symbol` *(string)* | `timeframe` *("1m" \| "3m" \| "5m" \| "15m" \| "30m" \| "1h" \| "live", default "15m")*, `date` *(YYYY-MM-DD, omit for latest)*, `expiry` *(YYYY-MM-DD, CSV, or "all")*, `from`/`to` *(HHMM)*, `strike_limit` *(int)*, `range_start`/`range_end` *(number)*, `include_volume_pressure` *(bool)*, `limit` *(int)* |
 | **`get_wa_technical_analysis`** | Multi-timeframe technical indicator & regime breakdown: MA Consensus, Trend Horizons (EMA 9-200), Momentum (RSI/MACD/ROC), Swings, Pivots, Option Chain context | **5 Credits** | `symbol` *(string)* | `timeframe` *(string, default "15m")*, `date` *(YYYY-MM-DD)*, `include_option_chain` *(bool, default true)* |
 | **`get_wa_institutional_positioning`** | NSE institutional & participant derivatives positioning (FII/DII/Pro/Client OI, long/short ratios, cash flows, India VIX, F&O ban list), monthly leaderboard, participant time series, and intraday Volume Profile (POC/VAH/VAL) | **5 Credits** | *None* | `view` *(string: `"overview"` \| `"summary"` \| `"time_series"` \| `"leaderboard"` \| `"volume_profile"`)*, `date` *(YYYY-MM-DD or `"latest"`)*, `participant` *(`"FII"` \| `"DII"` \| `"PRO"` \| `"CLIENT"`)*, `month` *(YYYY-MM)*, `symbol` *(string, default `"NSE:NIFTY50-INDEX"`)*, `limit` *(int, max 60)* |
+| **`get_wa_bell_curve`** | Options-implied PDF (Breeden-Litzenberger), log-normal baseline, Put-Call Parity synthetic forward, ±1σ/±2σ expected move, 25Δ skew, GEX confluence & ATM±8 strike probability ladder (alias: `wa_bell_curve`) | **5 Credits** | `symbol` *(string)* | `expiry` *(YYYY-MM-DD)*, `skip_0dte` *(bool, default false)*, `date`/`time` *(replay)*, `include_pdf` *(bool)* |
+| **`get_wa_vrp_monitor`** | VRP Monitor comparing Live ATM IV vs rolling Yang-Zhang & Close-to-Close RV, variance decomposition, regime, playbook, `gamma_danger`, and 60D z-score for NIFTY only (alias: `get_wa_vrp`) | **5 Credits** | `symbol` *(string)* | `window` *(`5` \| `10` \| `20` \| `60`, default 20)*, `date`/`time` *(replay)*, `include_series` *(bool)*, `series_limit` *(int, max 90)* |
+| **`get_wa_iv_surface`** | Full 3D IV Surface covering all 9 `/iv-surface` UI sections: KPI strip, Expected Move (IV÷16 + realized H/L), IV Rank gauge, 4-line digest, Skew, Term Structure (+ Ex-Front), uncapped Bumps/Event Ridges, Surface Twist Hadamard decomposition, SVI slices, 3D bounds & optional Strike Matrix Heatmap (alias: `wa_iv_surface`) | **10 Credits** | `symbol` *(string)* | `skip_0dte` *(bool, default true)*, `date`/`time` *(replay)*, `expiry`, `include_smile` *(bool)*, `include_matrix` *(bool)*, `matrix_metric` *("iv" \| "residual" \| "delta_open" \| "all")*, `matrix_window` *(`10` \| `20`)*, `include_grid` *(bool)* |
+| **`analyze_wa_payoff`** | Stateless multi-leg options Payoff Terminal: max profit/loss, breakevens, net debit/credit, live P&L, portfolio Greeks, next-day decay & optional expiry/T+0 curve; fail-honest nulls when spot/IV/LTP missing (alias: `wa_payoff`) | **5 Credits** | `legs` *(array)* | `symbol` *(optional live hydration)*, `spot` *(number)*, `valuation_date`, `rate` *(default 0.065)*, `include_curve` *(bool)*, `curve_points` *(int, max 141)* |
 
 ### Feature-Gated Tools (Coming Soon)
 The following execution and risk management tools are currently gated behind backend feature flags (`kill:mcp-tool-*`) and return an honest Coming Soon indicator:
@@ -220,6 +226,29 @@ When a user asks where call/put writers are building or unwinding open interest,
 *Output: session summary (date, window, expiry, strike range, latest PCR/OI/sentiment) followed by a chronological table of rolled windows: CE OI, PE OI, CE ΔOI, PE ΔOI, PCR, OI gap, volume, and sentiment.*
 
 For an exact point-in-time chain instead of rolled windows, call `get_wa_chain_snapshot(symbol: "NIFTY", date: "2026-11-18", time: "14:45")` — omitting `date` always returns the live broker chain.
+
+### Recipe 9: Gamma Exposure (GEX) & Multi-Expiry Exposure Matrix (GEX / VEX / DEX)
+When a user asks for dealer Gamma positioning, Call/Put Walls, Gamma Flip, Vanna Exposure (VEX), or Delta Exposure (DEX):
+1. **Single/Near-Expiry Strike Profile** (5 credits):
+   ```json
+   // Call get_wa_gamma_exposure
+   {
+     "symbol": "NSE:NIFTY50-INDEX",
+     "strikes": 20
+   }
+   ```
+2. **Multi-Expiry Strike × Expiry Matrix** (10 credits; alias: `get_wa_gex_heatmap`):
+   ```json
+   // Call get_wa_exposure_matrix
+   {
+     "symbol": "NSE:NIFTY50-INDEX",
+     "metric": "gex",
+     "strikes": 15,
+     "max_expiries": 6
+   }
+   ```
+   - Switch `metric` to `"vex"` (Vanna Exposure, always `INR_Cr_per_1pct_IV`) or `"dex"` (Delta Exposure, Full Notional `INR_Cr` by default or `INR_Cr_per_1pt` with `formula="pt"`, `directional_calls_pos_puts_neg` under `sign="standard"`).
+   - Output renders Spot, Gamma Zone, Call Wall, Put Wall, Gamma Flip, dynamic `Net <GEX|VEX|DEX> Cross`, per-expiry summary table, and the Strike × Expiry matrix (`CW`, `PW`, `GF` markers). Historical `date`/`time` replay on `get_wa_exposure_matrix` is feature-flagged off by default.
 
 ---
 
