@@ -22,10 +22,11 @@ The Wealth Arena Model Context Protocol (MCP) server provides autonomous AI agen
 
 3. **Compute Credit Economy & Quota Awareness**:
    - Wealth Arena accounts operate on tiered monthly compute credit quotas.
-   - Control plane queries (liveness, session, quota, plan) are **0 credits** (free).
-   - Lightweight market lookups consume **1 credit** (`get_wa_market_quote`, `search_wa_instruments`, `get_wa_expiries`).
-   - Analytical & historical computations consume **5 credits** (`get_wa_chain_snapshot`, `get_wa_gamma_exposure`, `get_wa_bell_curve`, `get_wa_vrp_monitor`, `analyze_wa_payoff`, `get_wa_historical_chart_data`, `get_wa_technical_analysis`, `get_wa_institutional_positioning`).
-   - Bulk analytics & multi-expiry matrices consume **10 credits** (`get_wa_call_put_oi` / alias `get_wa_oi_buildup`, `get_wa_exposure_matrix` / alias `get_wa_gex_heatmap`, `get_wa_iv_surface`, `get_wa_chain_history_bulk`).
+   - Control plane queries (liveness, session, quota, plan, strategy capabilities) are **0 credits** (free).
+   - Lightweight market lookups consume **1 credit** (`get_wa_market_quote`, `search_wa_instruments`, `get_wa_expiries`, `get_wa_chain_history_dates`, `get_wa_halt_status`).
+   - Analytical, historical, strategy & execution read/session calls consume **5 credits** (`get_wa_chain_snapshot`, `get_wa_gamma_exposure`, `get_wa_vanna_exposure`, `get_wa_delta_exposure`, `get_wa_bell_curve`, `get_wa_vrp_monitor`, `analyze_wa_payoff`, `get_wa_historical_chart_data`, `get_wa_technical_analysis`, `get_wa_institutional_positioning`, `get_wa_volume_profile_microstructure`, `list_wa_strategies`, `get_wa_backtest_trades`, `get_wa_execution_sessions`, `get_wa_execution_session_analytics`, `get_wa_execution_orders`, `get_wa_execution_logs`, `manage_wa_paper_session`, `get_wa_paper_margin`, `get_wa_live_margin`, `get_wa_broker_status`).
+   - Bulk analytics, multi-expiry matrices & backtest history consume **10 credits** (`get_wa_call_put_oi` / alias `get_wa_oi_buildup`, `get_wa_exposure_matrix` / alias `get_wa_gex_heatmap`, `get_wa_iv_surface`, `get_wa_chain_history_bulk`, `get_wa_backtest_history`).
+   - Full compute engine runs consume **20 credits** (`run_wa_backtest`, `execute_wa_paper_strategy`).
    - Proactively monitor remaining balance via `get_wa_usage_status` when running multi-step analyses.
 
 ---
@@ -52,13 +53,25 @@ The Wealth Arena Model Context Protocol (MCP) server provides autonomous AI agen
 | **`get_wa_vrp_monitor`** | VRP Monitor comparing Live ATM IV vs rolling Yang-Zhang & Close-to-Close RV, variance decomposition, regime, playbook, `gamma_danger`, and 60D z-score for NIFTY only (alias: `get_wa_vrp`) | **5 Credits** | `symbol` *(string)* | `window` *(`5` \| `10` \| `20` \| `60`, default 20)*, `date`/`time` *(replay)*, `include_series` *(bool)*, `series_limit` *(int, max 90)* |
 | **`get_wa_iv_surface`** | Full 3D IV Surface covering all 9 `/iv-surface` UI sections: KPI strip, Expected Move (IV÷16 + realized H/L), IV Rank gauge, 4-line digest, Skew, Term Structure (+ Ex-Front), uncapped Bumps/Event Ridges, Surface Twist Hadamard decomposition, SVI slices, 3D bounds & optional Strike Matrix Heatmap (alias: `wa_iv_surface`) | **10 Credits** | `symbol` *(string)* | `skip_0dte` *(bool, default true)*, `date`/`time` *(replay)*, `expiry`, `include_smile` *(bool)*, `include_matrix` *(bool)*, `matrix_metric` *("iv" \| "residual" \| "delta_open" \| "all")*, `matrix_window` *(`10` \| `20`)*, `include_grid` *(bool)* |
 | **`analyze_wa_payoff`** | Stateless multi-leg options Payoff Terminal: max profit/loss, breakevens, net debit/credit, live P&L, portfolio Greeks, next-day decay & optional expiry/T+0 curve; fail-honest nulls when spot/IV/LTP missing (alias: `wa_payoff`) | **5 Credits** | `legs` *(array)* | `symbol` *(optional live hydration)*, `spot` *(number)*, `valuation_date`, `rate` *(default 0.065)*, `include_curve` *(bool)*, `curve_points` *(int, max 141)* |
+| **`get_wa_strategy_capabilities`** | List canonical strategy evaluation facts and all 28 streaming O(1) `wa_*` indicators with outputs & default params (alias: `get_wa_indicators`) | **0 Credits** | *None* | `category` *(optional filter)* |
+| **`list_wa_strategies`** | List saved & built-in quantitative trading strategies for Backtesting Engine v2 and Execution v2 (alias: `get_wa_strategies`) | **5 Credits** | *None* | `include_builtins` *(bool, default true)*, `include_archived` *(bool, default false)* |
+| **`run_wa_backtest`** | Event-driven Backtesting Engine v2 simulation with NSE statutory fees, slippage, intra-bar OHLC path rules, cash/margin accounting, dynamic SL/TP brackets & institutional KPIs (alias: `wa_backtest_run`) | **20 Credits** | `symbol` *(string)* | `timeframe`, `initial_capital`, `from`, `to` *(YYYY-MM-DD or unix)*, `run_name`, `strategy_id`, `strategy_version`, `strategy_name`, `execution_mode`, `segment`, `slippage_bps`, `bar_execution_path`, `account_mode`, `risk_percent`, `bracket_stop_pct`, `bracket_target_r` |
+| **`get_wa_backtest_history`** | List past backtest runs with hydrated Engine v2 institutional KPIs (alias: `wa_backtest_history`) | **10 Credits** | *None* | `limit` *(int, default 15, max 50)* |
+| **`get_wa_backtest_trades`** | Executed round-trips (entry/exit, gross/net PnL, R-multiple) for a backtest run (alias: `wa_backtest_trades`) | **5 Credits** | `backtest_id` *(string)* | `limit` *(int, default 50, max 200)* |
+| **`get_wa_execution_sessions`** | List active & historical strategy execution runner sessions with v2 equity, PnL, open positions, armed brackets & daily halt status (alias: `get_wa_paper_sessions`) | **5 Credits** | *None* | `limit` *(int)*, `origin` *("ALL" \| "AI" \| "UI")* |
+| **`get_wa_execution_session_analytics`** | Full Execution v2 portfolio KPIs (Sharpe/Sortino/Win Rate/Profit Factor/Expectancy), realized/unrealized PnL, NSE fees, daily risk guard, armed OCO bracket & round-trips | **5 Credits** | `session_id` *(string)* | *None* |
+| **`get_wa_execution_orders`** | OMS order stream & child fills across PAPER, LIVE, or BACKTEST (alias: `get_wa_paper_orders`) | **5 Credits** | *None* | `environment` *("ALL" \| "PAPER" \| "LIVE" \| "BACKTEST")*, `limit` *(int)* |
+| **`get_wa_execution_logs`** | Step-by-step runner evaluation & decision trace logs (alias: `get_wa_paper_logs`) | **5 Credits** | *None* | `session_id`, `strategy_id`, `environment`, `limit` |
+| **`execute_wa_paper_strategy`** | Execute a saved strategy once in simulated **PAPER** mode with Execution v2 NSE fees, slippage, order types, OCO brackets & pre-trade risk guardrails (**refuses LIVE**) | **20 Credits** | `strategy_id` *(string)* | `capital`, `lot_size`, `segment`, `order_type`, `limit_price`, `trigger_price`, `max_slippage_bps`, `max_risk_percent`, `bracket_stop_pct`, `bracket_target_r`, `max_daily_loss`, `max_trades_per_day`, `disallow_short`, `skip_idempotency` |
+| **`manage_wa_paper_session`** | Start, stop, flatten open positions on, or reset virtual capital for simulated **PAPER** runner sessions (**refuses LIVE**) | **5 Credits** | `action` *("start" \| "stop" \| "flatten" \| "reset_capital")* | `strategy_id`, `session_id`, `capital`, `poll_interval_seconds`, `lot_size`, `segment`, `order_type`, `bracket_stop_pct`, `bracket_target_r`, `max_daily_loss`, `max_trades_per_day`, `disallow_short` |
+| **`get_wa_broker_status`** | Connected broker matrix and session expiry status | **0 Credits** | *None* | *None* |
+| **`get_wa_paper_margin`** | Simulated paper trading account balance & available virtual margin | **5 Credits** | *None* | *None* |
+| **`get_wa_live_margin`** | Live broker available funds / margin (read-only) | **5 Credits** | *None* | *None* |
+| **`get_wa_halt_status`** | Emergency platform trading halt circuit breaker status | **1 Credit** | *None* | *None* |
 
-### Feature-Gated Tools (Coming Soon)
-The following execution and risk management tools are currently gated behind backend feature flags (`kill:mcp-tool-*`) and return an honest Coming Soon indicator:
-- `wa_broker_status`: Multi-broker connection matrix and session telemetry.
-- `wa_paper_margin`: Virtual simulated paper trading margin and cash balance.
-- `wa_live_margin`: Live broker margin and collateral status.
-- `wa_halt_status`: Emergency platform trading halt circuit breaker.
+### MCP Execution Safety Policy
+- **PAPER-Only Action Boundary**: `execute_wa_paper_strategy` and `manage_wa_paper_session` operate strictly in simulated `PAPER` mode and refuse any `LIVE` broker order routing or mutation (`SAFETY_REFUSAL`).
+- Read-only observability tools (`get_wa_execution_sessions`, `get_wa_execution_session_analytics`, `get_wa_execution_orders`, `get_wa_execution_logs`, `get_wa_live_margin`, `get_wa_broker_status`, `get_wa_halt_status`) safely inspect both `PAPER` and `LIVE` state.
 
 ---
 

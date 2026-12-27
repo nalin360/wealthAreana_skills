@@ -38,9 +38,9 @@ Every authenticated API request consumes credits based on backend compute cost. 
 |:---|:---|:---|
 | **0 Credits** | Control Plane & Reachability | `wac conn` (alias `wac status`), `wac login`, `wac logout`, `wac usage`, `wac plans`, `wac flags list`, `wac skill` |
 | **1 Credit** | Lightweight Lookups | `wac market quote`, `wac market depth`, `wac me`, `wac broker status`, `wac market search` |
-| **5 Credits** | Analytical Compute | `wac chain snapshot` (live or `--date` replay), `wac market history`, `wac analysis`, `wac institutional`, Pre-Open Gap analysis |
-| **10 Credits** | Bulk Analytics | Bulk multi-strike scans, `wac oi-buildup` Call vs Put OI windows, OI time-series analysis |
-| **20 Credits** | High Compute Engine | Quantitative strategy backtesting runs (`wac backtest run`) |
+| **5 Credits** | Analytical Compute | `wac chain snapshot` (live, `--date` replay, or `--hide-illiquid`), `wac chain liquidity`, `wac gex`, `wac market history`, `wac analysis`, `wac institutional`, `wac strategy list`, `wac backtest trades`, `wac paper sessions|analytics|orders|logs|start|stop|flatten|cancel`, Pre-Open Gap analysis |
+| **10 Credits** | Bulk Analytics | Bulk multi-strike scans, `wac call-put-oi` (alias `wac oi-buildup`), `wac exposure-matrix` (alias `wac gex-heatmap`), `wac chain-bulk`, `wac backtest history` |
+| **20 Credits** | High Compute Engine | Quantitative Backtesting Engine v2 runs (`wac backtest run`) & single-shot Execution v2 strategy evaluation (`wac paper execute`) |
 
 ---
 
@@ -67,8 +67,12 @@ wac market depth --symbol NSE:RELIANCE-EQ
 wac market search --query RELIANCE --type EQ --limit 10
 wac market search --underlying NIFTY --type OPTIDX --limit 20
 
-# 5. Live Option Chain with Greeks (10 strikes around ATM)
+# 5. Live Option Chain with Greeks (10 strikes around ATM; --hide-illiquid filters illiquid/one-sided/dead legs)
 wac chain snapshot --symbol NIFTY --strikes 10
+wac chain snapshot --symbol NIFTY --strikes 15 --hide-illiquid
+
+# 5b. Option Chain Low Liquidity Detector (regimes, coded flags, ADR-0002 diagnostics)
+wac chain liquidity --symbol NIFTY --strikes 20 --profile auto
 
 # 6. Specific Expiry Option Chain Snapshot
 wac chain snapshot --symbol NIFTY --expiry 2026-11-26 --strikes 10
@@ -76,9 +80,15 @@ wac chain snapshot --symbol NIFTY --expiry 2026-11-26 --strikes 10
 # 6b. Stored Historical Chain Replay (point-in-time; --time defaults to 15:30 IST)
 wac chain snapshot --symbol NIFTY --date 2026-11-18 --time 14:45 --strikes 10
 
-# 6c. Call vs Put OI Buildup (10 credits; omit --date to resolve the latest stored session)
-wac oi-buildup --symbol NIFTY --timeframe 15m --limit 10
-wac oi-buildup --symbol NIFTY --timeframe 3m --date 2026-11-18 --range-start 24000 --range-end 24500
+# 6c. Call vs Put OI Analysis (10 credits; alias: wac oi-buildup; omit --date to resolve the latest stored session)
+wac call-put-oi --symbol NIFTY --timeframe 15m --limit 10
+wac call-put-oi --symbol NIFTY --timeframe 3m --date 2026-11-18 --range-start 24000 --range-end 24500
+
+# 6d. Gamma Exposure (5 credits) & Multi-Expiry Exposure Matrix (10 credits; alias: wac gex-heatmap)
+wac gex --symbol NIFTY --strikes 20
+wac exposure-matrix --symbol NIFTY --metric gex --strikes 15 --max-expiries 6
+wac exposure-matrix --symbol NIFTY --metric vex --strikes 15
+wac exposure-matrix --symbol NIFTY --metric dex --formula pct --strikes 15
 
 # 7. Historical OHLCV Candle Bars (Omit --date for latest session incl. weekends/off-hours)
 wac market history --symbol NSE:NIFTY50-INDEX --resolution 15m --limit 50
@@ -97,10 +107,25 @@ wac institutional volume-profile --symbol NSE:NIFTY50-INDEX
 # 9. Check Broker Connectivity (Fyers, Zerodha, INDmoney)
 wac broker status
 
-# 10. Paper Trading Capital Reset (₹10,00,000 default)
+# 10. Backtesting Engine v2 & Strategy Capabilities
+wac strategy capabilities
+wac strategy list
+wac backtest run --payload '{"symbol":"NSE:NIFTY50-INDEX","timeframe":"15m","initial_capital":100000,"segment":"NSE_EQ_INTRADAY","slippage_bps":10,"bar_execution_path":"CONSERVATIVE"}'
+wac backtest history --limit 15
+wac backtest trades --id <backtest-uuid>
+
+# 11. Execution System v2 (PAPER Mode Only for AI Agents)
+wac paper sessions --limit 25
+wac paper analytics --session <session-uuid>
+wac paper orders --limit 25
+wac paper logs --session <session-uuid> --limit 25
+wac paper execute --payload '{"strategy_id":"<uuid>","environment":"PAPER","lot_size":50,"segment":"NSE_EQ_INTRADAY","bracket_stop_pct":1.5,"bracket_target_r":2.0}'
+wac paper start --payload '{"strategy_id":"<uuid>","environment":"PAPER","capital":1000000,"poll_interval_seconds":15}'
+wac paper flatten --session <session-uuid>
+wac paper stop --session <session-uuid>
 wac paper reset --capital 1000000
 
-# 11. View Canonical Catalog of Subscription Tiers & Capabilities
+# 12. View Canonical Catalog of Subscription Tiers & Capabilities
 wac plans
 ```
 
