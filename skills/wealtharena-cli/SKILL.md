@@ -107,19 +107,21 @@ wac institutional volume-profile --symbol NSE:NIFTY50-INDEX
 # 9. Check Broker Connectivity (Fyers, Zerodha, INDmoney)
 wac broker status
 
-# 10. Backtesting Engine v2 & Strategy Capabilities
+# 10. Backtesting Engine v2 & Strategy Capabilities (saved strategy OR inline wa_* indicator strategy_definition)
 wac strategy capabilities
 wac strategy list
-wac backtest run --payload '{"symbol":"NSE:NIFTY50-INDEX","timeframe":"15m","initial_capital":100000,"segment":"NSE_EQ_INTRADAY","slippage_bps":10,"bar_execution_path":"CONSERVATIVE"}'
+wac backtest run --payload '{"symbol":"NSE:NIFTY50-INDEX","timeframe":"15m","initial_capital":100000,"segment":"NSE_EQ_INTRADAY","slippage_bps":10,"bar_execution_path":"CONSERVATIVE","strategy_definition":{"schema_version":1,"instrument":"NSE:NIFTY50-INDEX","direction":"long","analysis":{"indicators":[{"alias":"rsi","id":"wa_rsi","timeframe":"15m","params":{"period":14}}]},"entry":{"kind":"comparison","fact":{"source":"indicator","timeframe":"15m","field":"rsi.value"},"operator":"lt","value":30},"exit":{"kind":"comparison","fact":{"source":"indicator","timeframe":"15m","field":"rsi.value"},"operator":"gt","value":70}}}'
 wac backtest history --limit 15
 wac backtest trades --id <backtest-uuid>
 
-# 11. Execution System v2 (PAPER Mode Only for AI Agents)
+# 11. Execution System v2 (PAPER Mode Only for AI Agents — saved strategy_id OR inline wa_* strategy_definition)
 wac paper sessions --limit 25
 wac paper analytics --session <session-uuid>
 wac paper orders --limit 25
 wac paper logs --session <session-uuid> --limit 25
-wac paper execute --payload '{"strategy_id":"<uuid>","environment":"PAPER","lot_size":50,"segment":"NSE_EQ_INTRADAY","bracket_stop_pct":1.5,"bracket_target_r":2.0}'
+wac paper execute --payload '{"strategy_name":"Quick RSI 14","environment":"PAPER","lot_size":50,"segment":"NSE_EQ_INTRADAY","strategy_definition":{"schema_version":1,"instrument":"NSE:NIFTY50-INDEX","direction":"long","analysis":{"indicators":[{"alias":"rsi","id":"wa_rsi","timeframe":"15m","params":{"period":14}}]},"entry":{"kind":"comparison","fact":{"source":"indicator","timeframe":"15m","field":"rsi.value"},"operator":"lt","value":30},"exit":{"kind":"comparison","fact":{"source":"indicator","timeframe":"15m","field":"rsi.value"},"operator":"gt","value":70}}}'
+wac paper order --payload '{"legs":[{"symbol":"NSE:NIFTY2710525850CE","side":"BUY","quantity":65},{"symbol":"NSE:NIFTY2710524800PE","side":"BUY","quantity":65}],"setup_name":"AI Strangle","thesis":"Long gamma breakout"}'
+wac paper close --payload '{"trade_id":"<trade-uuid>"}'
 wac paper start --payload '{"strategy_id":"<uuid>","environment":"PAPER","capital":1000000,"poll_interval_seconds":15}'
 wac paper flatten --session <session-uuid>
 wac paper stop --session <session-uuid>
